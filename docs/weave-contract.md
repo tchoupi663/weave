@@ -326,6 +326,42 @@ are RFC3339; default is the last 24 hours. Each event carries `source`
 (`declared`, `live`, `observed`), `type`, `workload`, `kind`, and `details`.
 Change Events are not L4 Events.
 
+### `GET /api/declared`
+
+Returns the declared facts for each workload and the Git revision that declares
+them. This is desired state, not observed traffic. The UI reads it once and
+joins it onto observed nodes by `name`. A workload outside the declared build
+layout (for example a third-party image) has an empty `source_path`; the UI
+shows the image and no link rather than inventing a path.
+
+```json
+{
+  "reconciled": "2026-11-15T19:56:58Z",
+  "source": {
+    "repo_url": "https://github.com/example/app.git",
+    "path": "deploy/charts/app",
+    "target_revision": "main",
+    "revision": "87b48eb00a6d7e1705dd2c841719e1e9bb91a219"
+  },
+  "workloads": [
+    {
+      "name": "catalog",
+      "kind": "Deployment",
+      "image": "app:dev",
+      "command": "/app/catalog",
+      "source_path": "services/app/cmd/catalog",
+      "live": true
+    }
+  ]
+}
+```
+
+`source.revision` is the revision Argo CD last compared or synced; it is empty
+when Argo does not report one. `source_path` is a declared fact from the build
+layout, never an inference from traffic. Updates once per reconcile interval
+(30s); the endpoint reports stale data rather than failing when Argo is
+unreachable.
+
 ## Configuration
 
 Each service reads only its own variables; the chart sets them.

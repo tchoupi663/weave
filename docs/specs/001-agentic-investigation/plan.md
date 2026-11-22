@@ -1,10 +1,10 @@
 # Implementation Plan: Agentic investigation from detected incidents
 
-**Branch**: `main` (no feature branch created; feature directory `specs/001-agentic-investigation`)
+**Branch**: `main` (no feature branch created; feature directory `docs/specs/001-agentic-investigation`)
 
 **Date**: 2026-11-15 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/001-agentic-investigation/spec.md`
+**Input**: Feature specification from `docs/specs/001-agentic-investigation/spec.md`
 
 ## Summary
 
@@ -13,7 +13,7 @@ AI investigator that receives the bounded suspect region before its first tool
 call and can leave it only through audited one-hop scope expansions. A
 read-only set of production-shaped MCP servers exposes Kubernetes, metrics,
 logs, target source, and Weave incident context to the investigator. A separate
-benchmark harness runs five fault scenarios against paired confined and
+benchmark harness runs nine fault scenarios against paired confined and
 unconfined arms, records time to root cause, tokens, accuracy, search breadth,
 expansions, and denials, and writes committed artifacts. The current Target App
 is driven by a target profile; slice 2 supplies a new profile without changing
@@ -96,7 +96,7 @@ violation or unjustified complexity was introduced.
 ### Documentation (this feature)
 
 ```text
-specs/001-agentic-investigation/
+docs/specs/001-agentic-investigation/
 ├── plan.md
 ├── research.md
 ├── data-model.md
@@ -153,7 +153,7 @@ deploy/
 ├── targets/target-app/
 │   ├── profile.yaml               # namespace, Argo app, routes, source dirs, traffic
 │   ├── slas.yaml                  # SLA rule pack
-│   └── scenarios/                 # five fault scenarios with ground truth
+│   └── scenarios/                 # nine fault scenarios with ground truth
 ├── platform/chaos/fixtures/       # catalog-http-500, auth-login-delay variants
 ├── platform/mcp/readonly-rbac.yaml# ServiceAccount, read-only Role/RoleBinding
 └── charts/weave/...               # history env: SLA_RULES_FILE, DETECTION_*, BASELINE_MINUTES

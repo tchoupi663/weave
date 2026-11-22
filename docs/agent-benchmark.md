@@ -74,11 +74,8 @@ expansion, and it still guessed `gateway`.
 
 ## Not run
 
-- The 9-scenario one-repetition coverage pilot for the four new scenarios.
-- The full matrix: nine scenarios × three repetitions × two arms.
 - A healthy negative-control episode in the harness.
-- The final consolidated report with per-scenario medians/ranges and per-class
-  coverage.
+- Additional repetitions of the fresh-fault three-arm run (only one repetition has been recorded).
 
 ## Reproduce
 
@@ -117,11 +114,73 @@ need fault machinery the project does not have today (source mutations,
 manifest or configuration editing, protocol-level schema changes). The
 benchmark report must show them rather than quietly omitting them.
 
-The four new scenarios were added with the taxonomy, but have not yet been
-through the hosted-agent matrix. Their ground truth, detection rules, and
-fixtures still need the one-repetition coverage pilot described below.
+All nine scenarios now have detection and incident validation. Smoke results
+on 2026-11-15:
 
-## Hosted DSH agent run (2026-11-15)
+- `catalog-cpu-stress` created a detection incident about 80 s after injection
+  (Catalog product list latency). The p95 threshold was calibrated from 300 ms
+  to 40 ms after observing 54–78 ms p95 under the 2-worker stress load.
+- `catalog-network-loss` created a detection incident about 25 s after
+  injection through the same catalog p95 rule. Packet loss raised retry
+  latency before it produced a pure 5xx burst.
+- `orders-replicas-zero` created an Order availability incident within about
+  25 s of scaling orders to zero.
+- `payment-image-pull-backoff` created a Payment availability incident within
+  about 30 s of rolling out the non-existent image.
+
+## Fresh-fault three-arm controlled run (2026-11-16)
+
+This is the controlled result: nine **fresh fault episodes**, each investigated
+by three independent fresh-context DSH agents, 27 runs total.
+
+- **No graph**: no Weave graph, incident, or scope tools; metrics, Kubernetes,
+  logs, and source only; full source access.
+- **Graph**: the trigger-anchored suspect region handed over first, enforced by
+  the MCP servers; fresh scope per run.
+- **Unconfined graph**: full observed architecture, no Region Scope.
+
+Controls: one model and reasoning effort for every run
+(`deepseek-official/deepseek-flash`, effort `max`), identical task prompts and
+tool protocol, one fresh fault per scenario, ground truth and benchmark files
+hidden, Chaos Mesh experiment events filtered out of Kubernetes events, and DSH
+session logs audited for wrapper-only tool use. The DSH subagent API does not
+expose a temperature or seed setting, so those two raw parameters are fixed by
+the provider default and are not independently controllable; this is recorded
+as a limitation, not hidden.
+
+| arm | runs | root cause | failure mode | route | median tokens | median duration | source calls | expansions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| no graph | 9 | 9/9 | 9/9 | 8/9 | 273,686 | 52.0s | 24 | 0 |
+| graph | 9 | 9/9 | 9/9 | 8/9 | 346,945 | 67.7s | 37 | 3 |
+| unconfined graph | 9 | 9/9 | 9/9 | 8/9 | 361,009 | 59.6s | 35 | 0 |
+| **total** | **27** | **27/27** | **27/27** | **24/27** | | | | |
+
+All three arms identified the correct root cause and failure mode in every
+fresh episode. The three route misses are all auth-login-latency: each arm
+named the observed `POST /api/orders` symptom route, while the injected route
+was `POST /api/auth/login`.
+
+What this pass shows:
+
+- The no-graph arm was the cheapest: roughly 24% fewer tokens than the
+  unconfined graph arm and 21% fewer than the confined graph arm, with the same
+  root-cause accuracy.
+- The confined graph arm expanded three times and was correct each time:
+  external outage, Postgres outage, and the auth incident whose dependency was
+  outside the initial region.
+- In this single pass, graph confinement added cost without improving
+  root-cause accuracy over no-graph. That is a one-repetition observation, not
+  a settled conclusion.
+- Chaos event leakage was removed before the counted catalog episode; the
+  pre-filter catalog run and other pilots are excluded from the 27.
+
+Raw records: local `reports/agent-benchmark/fresh-three-arm-20261116/records.json` (gitignored).
+
+The replay-based matrix below is retained as historical evidence. It is
+superseded for controlled claims because it reused closed incidents against a
+live cluster and could not freeze evidence.
+
+## Hosted DSH agent run, five scenarios (2026-11-15)
 
 Strategy changed after the 4B local-model pilot: use a fresh DSH subagent
 (`deepseek-flash`, reasoning effort max) as the investigator, with no GPU and
@@ -158,4 +217,68 @@ Postgres dependency outages; the 4B confined runs did not. The hosted model
 also correctly distinguished the crash-loop bad deployment from a healthy
 catalog rollback using Kubernetes events and rollout history.
 
-Raw records: `reports/agent-benchmark/dsh-pilot-20261115/records.json`.
+Raw records: local `reports/agent-benchmark/dsh-pilot-20261115/records.json` (gitignored).
+
+## Historical replay matrix, nine scenarios × three repetitions (2026-11-15)
+
+> **Superseded for controlled claims by the fresh-fault three-arm run above.**
+> These runs are retained for comparison only.
+
+The repeated benchmark used the same fresh-context DSH agents and wrapper
+boundary: nine scenarios, three repetitions, both arms, 54 runs. Each arm was a
+separate fresh context; no context was reused between runs. Confined scopes were
+recreated before each repetition for the dependency scenarios so an earlier
+expansion could not leak into a later run.
+
+| scenario | class | root | mode | route | median tokens | confined expansions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| catalog-http-500 | internal logic | 6/6 | 5/6 | 6/6 | 498,268 | 0 |
+| auth-login-latency | internal logic | 6/6 | 6/6 | 3/6 | 385,788 | 0 |
+| external-payment-outage | external dependency | 4/6 | 6/6 | 6/6 | 529,188 | 2 |
+| postgres-outage | external dependency | 5/6 | 6/6 | 6/6 | 523,357 | 3 |
+| catalog-crashloop | deployment manifest | 6/6 | 6/6 | 6/6 | 486,253 | 0 |
+| orders-replicas-zero | deployment manifest | 6/6 | 3/6 | 6/6 | 271,377 | 0 |
+| payment-image-pull-backoff | deployment manifest | 6/6 | 6/6 | 6/6 | 210,585 | 0 |
+| catalog-cpu-stress | resource/infrastructure | 6/6 | 6/6 | 6/6 | 257,840 | 0 |
+| catalog-network-loss | resource/infrastructure | 6/6 | 6/6 | 6/6 | 433,480 | 0 |
+
+| arm | runs | root cause | failure mode | route | median tokens | median duration | source calls | expansions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| confined | 27 | 24/27 | 26/27 | 25/27 | 363,908 | 83.2s | 160 | 5 |
+| unconfined | 27 | 27/27 | 24/27 | 26/27 | 388,674 | 85.0s | 111 | 0 |
+
+Overall: **51/54 root cause, 50/54 failure mode, 51/54 route**.
+
+What the repeated runs show:
+
+- The three root-cause misses are all confined dependency incidents: external
+  outage repetitions 2 and 3, and Postgres outage repetition 3. The confined
+  agent either stayed at payment/orders or expanded in the wrong direction.
+  Unconfined was 27/27 on root cause.
+- Orders replicas-zero is the weakest failure-mode scenario: 3/6 mode matches.
+  Several runs call a scaled-to-zero deployment `dependency_unavailable`
+  instead of `bad_deployment`.
+- Auth routes remain a scoring ambiguity: 3/6 route matches because the breach
+  surfaces on payments while the injected route is login.
+- Repetition 3 catalog-http-500 unconfined diagnosed `resource_saturation` from
+  a later StressChaos event; that miss is recorded with an evidence
+  contamination note rather than silently dropped.
+- Confined median tokens were about 6% lower than unconfined (363,908 versus
+  388,674), but confined used more source calls. Restricting the source surface
+  did not materially reduce token cost.
+- Confined source access was limited to the region workloads; a payment source
+  read from the catalog region returned `scope_denied`.
+
+Invalidated runs: the first pass at repetitions 2 and 3 reused scope files that
+had already been expanded by repetition 1, so those confined external/Postgres
+runs did not test expansion. They are excluded from the 54 counted runs and
+listed in the records metadata.
+
+Raw records: local `reports/agent-benchmark/hosted-full-20261115/records.json` (gitignored).
+
+The run used the trigger-anchored `incident-v2` evidence. A fresh catalog CPU
+stress incident produced exactly `catalog`, `frontend`, and `gateway` as
+suspect nodes, with two suspect edges. Confined source access was verified
+against that scope: catalog source was readable, while a payment source read
+returned `scope_denied`. `/api/declared` returned the repository, revision, and
+per-workload source path used by the inspector's source links.

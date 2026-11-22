@@ -4,7 +4,7 @@
 - **Date:** 2026-11-13
 - **Context:** Weave incident-response slice
 - **Amends:** ADR-0003 (observed-only truth, no database, host filtering)
-- **Amended by:** ADR-0007 (detected Incidents from SLA rules and Alerts), ADR-0008 (Agent investigation and region confinement)
+- **Amended by:** ADR-0007 (detected Incidents from SLA rules and Alerts), ADR-0008 (Agent investigation and region confinement), ADR-0010 (trigger-anchored suspect region)
 
 ## Context
 
@@ -79,12 +79,15 @@ Frontend Service type.
   The absolute latency floor prevents a tiny high-relative wobble from becoming
   a suspect. L4-only edges contribute connectivity and traffic evidence, not
   HTTP error rates.
-- Localization: find the earliest anomalous 5-second bucket; seed the suspect
-  region with those edges; expand through connected anomalous edges. Ties
-  within one bucket stay in the region. Order by onset, then severity, then
-  topology depth for display only.
-- The result is a connected suspect region of Nodes and Edges. It is not a
-  single root cause.
+- Localization for detected Incidents: use the alert trigger as the anchor.
+  For an edge-scoped rule, start at the named edge; for a route-scoped rule,
+  start at the observed route edges. Walk upstream through anomalous edges from
+  the path entry and downstream from the path terminal. Do not walk sideways
+  through a shared hub. Manual Incidents fall back to the legacy connected
+  anomalous component. The algorithm version is `incident-v2`.
+- The result is a trigger-anchored suspect region of Nodes and Edges. It is
+  not a single root cause, and it deliberately excludes sibling edges that
+  merely share a hub with the failing path.
 - Route detail (`method` + normalized path) is supporting evidence; route-level
   anomalies are not first-class in this slice.
 - Default incident view: a scrub timeline that starts at the baseline and marks

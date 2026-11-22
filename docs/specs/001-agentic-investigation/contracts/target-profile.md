@@ -63,6 +63,7 @@ agents:
   confined:
     scope_limits: {max_expansions: 3, max_added_nodes: 8}
   unconfined: {}
+  nograph: {}
 ```
 
 ### Validation

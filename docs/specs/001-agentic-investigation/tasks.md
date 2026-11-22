@@ -4,7 +4,7 @@ description: "Task list for agentic investigation slice"
 
 # Tasks: Agentic investigation from detected incidents
 
-**Input**: Design documents from `specs/001-agentic-investigation/`
+**Input**: Design documents from `docs/specs/001-agentic-investigation/`
 
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/
 
@@ -25,7 +25,7 @@ description: "Task list for agentic investigation slice"
 - Target App: `services/app/`
 - Kubernetes manifests and target configuration: `deploy/`
 - Scripts: `scripts/`
-- Feature docs: `specs/001-agentic-investigation/`
+- Feature docs: `docs/specs/001-agentic-investigation/`
 
 ---
 
@@ -125,7 +125,7 @@ description: "Task list for agentic investigation slice"
 
 ## Phase 5: User Story 3 — Benchmark compares confined and unconfined investigations (P2)
 
-**Goal**: A repeatable harness runs five fault scenarios, pairs both arms on the same incident, scores against ground truth, and records every metric and artifact.
+**Goal**: A repeatable harness runs the fault scenarios, pairs both arms on the same incident, scores against ground truth, and records every metric and artifact.
 
 **Independent Test**: A single scenario with both arms produces a complete episode, two run records, a transcript each, a score, and a summary; the pilot completes over three scenarios before the full matrix.
 
@@ -140,7 +140,7 @@ description: "Task list for agentic investigation slice"
 ### Implementation for User Story 3
 
 - [x] T052 [US3] Implement `services/agent/internal/profile`: profile and scenario structs, YAML loading, validation, hashing, and source-root checks.
-- [x] T053 [US3] Add `deploy/targets/target-app/profile.yaml` and `deploy/targets/target-app/scenarios/*.yaml` for all five scenarios with ground truth, injection mechanisms, durations, and expected region membership.
+- [x] T053 [US3] Add `deploy/targets/target-app/profile.yaml` and `deploy/targets/target-app/scenarios/*.yaml` for the original five scenarios with ground truth, injection mechanisms, durations, and expected region membership.
 - [ ] T054 [US3] Add Chaos fixtures `deploy/platform/chaos/fixtures/catalog-http-500.yaml` and `auth-login-delay.yaml` with the benchmark durations; validate both against Chaos Mesh in the cluster.
 - [x] T055 [US3] Add `deploy/platform/mcp/readonly-rbac.yaml` and kubeconfig generation in the harness: ServiceAccount/Role/RoleBinding in `weave`, token minting, temporary kubeconfig under the run directory, cleanup.
 - [x] T056 [US3] Add the crash build: `services/app/Dockerfile` `BUILD_TAGS`, `services/app/cmd/catalog/crashy.go` with `//go:build crashy`, image build/load instructions, and a test that normal catalog startup is unchanged.
@@ -245,3 +245,18 @@ the agent work.
   result.
 - The full matrix is run once on a clean tree and recorded; do not tune the
   comparison after seeing its result.
+
+## Phase 8: Service-level fault-class taxonomy (ADR-0009)
+
+- [x] T075 Define seven fault classes in `deploy/targets/target-app/templates.yaml`; mark four covered and three coming soon; add `template` to every scenario and registry validation.
+- [x] T076 Add the `orders-replicas-zero`, `payment-image-pull-backoff`, `catalog-cpu-stress`, and `catalog-network-loss` scenarios and fixtures.
+- [x] T077 Add the `catalog-products-p95` SLA rule, deploy rule pack `target-app-v2` with a configmap checksum rollout, and calibrate the stress threshold.
+- [x] T078 Validate StressChaos detection end to end and record the calibrated 40 ms threshold.
+- [x] T079 Validate NetworkChaos, replicas=0, and ImagePullBackOff end to end.
+- [x] T080 Run the nine-scenario, one-repetition, two-arm coverage pilot and report per-class coverage.
+- [x] T081 Run the full nine-scenario, three-repetition, two-arm matrix and record per-class results.
+- [x] T082 Replace connected-hub suspect region with trigger-anchored `incident-v2` evidence; exclude gateway siblings from latency incidents.
+- [x] T083 Verify `/api/declared` source links and that confined source access is limited to the impacted Region Scope.
+- [x] T084 Run the fresh-fault three-arm controlled benchmark: no graph, graph, unconfined graph; record per-arm accuracy, tokens, time, and expansions.
+- [x] T085 Filter Chaos Mesh experiment events from the Kubernetes tool so the benchmark cannot be solved from the injection event.
+- [ ] T086 Repeat the fresh-fault three-arm benchmark for additional fault episodes and report variance.
